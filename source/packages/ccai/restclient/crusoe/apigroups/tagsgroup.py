@@ -12,30 +12,26 @@ __copyright__ = "Copyright 2026, Code Craft AI LLC"
 __credits__ = []
 
 
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from ccai.errors.exceptions import SemanticError
 
 from ccai.restclient.base.restapigroup import RestApiGroup
 
 from ccai.restclient.crusoe.aspectscrusoe import (
-    AspectsCrusoe, DEFAULT_CRUSOE_ASPECTS
+    AspectsCrusoe
 )
 from ccai.restclient.crusoe.apigroups.groupsupport import (
-    compose_leaf, raise_for_status
+    PROJECT_RESOURCE_SEGMENTS, SSH_KEYS_SEGMENTS, compose_leaf,
+    compose_project_leaf, raise_for_status
 )
 
 
-# Crusoe Cloud resource-type path segments keyed by the neutral kind name.
-_RESOURCE_TYPE_PATHS = {
-    "vpc": "vpcs",
-    "subnet": "subnets",
-    "security-group": "security-groups",
-    "ssh-key": "ssh-keys",
-    "disk": "disks",
-    "placement-group": "ib-partitions",
-    "vm": "instances",
-    "instance": "instances",
+# Neutral kinds with no Crusoe v1alpha5 resource of their own (see the
+# SecurityGroupsGroup and PlacementGroupsGroup notes).
+_UNSUPPORTED_RESOURCE_TYPES = {
+    "security-group": "Crusoe v1alpha5 has no security-group resource.",
+    "placement-group": "Crusoe v1alpha5 has no placement-group resource.",
 }
 
 
@@ -64,7 +60,7 @@ class TagsGroup(RestApiGroup):
 
     def apply(self, *, project_id: str, resource_type: str, resource_id: str,
               tags: List[Dict[str, str]],
-              aspects: AspectsCrusoe = DEFAULT_CRUSOE_ASPECTS) -> None:
+              aspects: Optional[AspectsCrusoe] = None) -> None:
         """
             Apply a key/value tag set to a resource by PATCH-ing its labels.
 
@@ -72,27 +68,40 @@ class TagsGroup(RestApiGroup):
             :param resource_type: The neutral resource type key.
             :param resource_id: The venue-side resource identifier.
             :param tags: A list of single-entry tag dicts.
-            :param aspects: Behaviour control for the call.
+            :param aspects: Behaviour control for the call; ``None`` uses
+                the client's aspects.
 
             :returns: ``None``.
 
-            :raises: :class:`SemanticError` when the resource type is unknown.
+            :raises: :class:`SemanticError` when the resource type is
+                unknown; ``NotImplementedError`` for security groups and
+                placement groups, which Crusoe v1alpha5 does not have.
         """
         if resource_id is None or len(resource_id) == 0:
             raise SemanticError("'resource_id' must be a non-empty string.")
         if tags is None:
             raise SemanticError("'tags' must be a list of tag dicts.")
 
-        type_path = _RESOURCE_TYPE_PATHS.get(resource_type, None)
-        if type_path is None:
+        unsupported = _UNSUPPORTED_RESOURCE_TYPES.get(resource_type, None)
+        if unsupported is not None:
+            raise NotImplementedError(
+                "Cannot tag a {!r}: {}".format(resource_type, unsupported))
+
+        client = self.client
+        if resource_type == "ssh-key":
+            # SSH keys are per user in v1alpha5, not per project.
+            leaf = compose_leaf(base=client.base_leaf,
+                                segments=list(SSH_KEYS_SEGMENTS) +
+                                [resource_id])
+        elif resource_type in PROJECT_RESOURCE_SEGMENTS:
+            leaf = compose_project_leaf(base=client.base_leaf,
+                                        project_id=project_id,
+                                        resource_type=resource_type,
+                                        segments=[resource_id])
+        else:
             raise SemanticError(
                 "Unknown resource_type {!r} for tagging.".format(resource_type)
             )
-
-        client = self.client
-        leaf = compose_leaf(base=client.base_leaf,
-                            segments=["projects", project_id, type_path,
-                                      resource_id])
         body: Dict[str, Any] = {"labels": tags_to_labels(tags=tags)}
         response = client.request(method="PATCH", leaf=leaf,
                                   json_body=body, aspects=aspects)

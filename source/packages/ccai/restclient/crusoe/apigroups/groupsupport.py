@@ -27,6 +27,70 @@ from ccai.restclient.crusoe.exceptions.crusoeexceptions import (
 )
 
 
+# Crusoe v1alpha5 resource layout, taken from Crusoe's generated client
+# (github.com/crusoecloud/client-go, swagger/v1alpha5/api_*.go).  Project
+# scoped collections live under /projects/{project_id}/<segments>; each also
+# exposes its async operations under <collection>/operations/{operation_id}.
+VMS_SEGMENTS = ("compute", "vms", "instances")
+DISKS_SEGMENTS = ("storage", "disks")
+VPC_NETWORKS_SEGMENTS = ("networking", "vpc-networks")
+VPC_SUBNETS_SEGMENTS = ("networking", "vpc-subnets")
+
+# Account-level collections (not project scoped).
+SSH_KEYS_SEGMENTS = ("users", "ssh-keys")
+IMAGES_SEGMENTS = ("compute", "images")
+
+# Neutral resource-type names accepted by the operations api group and
+# carried by CrusoeTaskHandle, mapped onto the project-scoped collections.
+RESOURCE_TYPE_VM = "vm"
+RESOURCE_TYPE_DISK = "disk"
+RESOURCE_TYPE_VPC = "vpc"
+RESOURCE_TYPE_SUBNET = "subnet"
+
+PROJECT_RESOURCE_SEGMENTS = {
+    RESOURCE_TYPE_VM: VMS_SEGMENTS,
+    "instance": VMS_SEGMENTS,
+    RESOURCE_TYPE_DISK: DISKS_SEGMENTS,
+    RESOURCE_TYPE_VPC: VPC_NETWORKS_SEGMENTS,
+    RESOURCE_TYPE_SUBNET: VPC_SUBNETS_SEGMENTS,
+}
+
+
+def compose_project_leaf(*, base: str, project_id: str, resource_type: str,
+                         segments: Optional[List[str]] = None) -> str:
+    """
+        Compose the leaf of a project-scoped Crusoe v1alpha5 collection
+        (``/projects/{project_id}/<collection>[/<segments>]``).
+
+        :param base: The API base path (e.g. ``/v1alpha5``).
+        :param project_id: The owning project identifier.
+        :param resource_type: A neutral resource-type name, a key of
+            :data:`PROJECT_RESOURCE_SEGMENTS`.
+        :param segments: Optional further segments below the collection.
+
+        :returns: The composed leaf path.
+
+        :raises: :class:`SemanticError` when the resource type is unknown or
+            a segment is empty.
+    """
+    collection = PROJECT_RESOURCE_SEGMENTS.get(resource_type, None)
+    if collection is None:
+        err_msg_lines = ["Unknown Crusoe resource type."]
+        err_msg_lines.append("RESOURCE_TYPE: {!r}".format(resource_type))
+        err_msg_lines.append("EXPECTED ONE OF: {}".format(
+            ", ".join(sorted(PROJECT_RESOURCE_SEGMENTS.keys()))))
+        err_msg = os.linesep.join(err_msg_lines)
+        raise SemanticError(err_msg)
+
+    all_segments: List[str] = ["projects", project_id]
+    all_segments.extend(collection)
+    if segments is not None:
+        all_segments.extend(segments)
+
+    rtnval = compose_leaf(base=base, segments=all_segments)
+    return rtnval
+
+
 def encode_segment(*, segment: str) -> str:
     """
         Percent-encode a single URL path segment.

@@ -12,10 +12,11 @@ Highlights
 ==========
 
 - ``CrusoeClient`` — a ``RestClientBase`` subclass covering compute, networking, storage, SSH-key, and image lookups.
-- InfiniBand placement groups — the placement-group primitive that makes Crusoe interesting for multi-node training.
+- Crusoe v1alpha5 resource layout — requests go to ``https://api.crusoecloud.com/v1alpha5`` with the paths of Crusoe's own client (``/projects/{project_id}/compute/vms/instances``, ``.../storage/disks``, ``.../networking/vpc-networks``, ``.../networking/vpc-subnets``, ``/users/ssh-keys``, ``/compute/images``); operations are polled per project and resource collection.
+- Security groups and placement groups — Crusoe v1alpha5 has no such resources, so ``SecurityGroupsGroup`` and ``PlacementGroupsGroup`` methods raise ``NotImplementedError`` with the reason.
 - Typed task handles — long-running operations (instance create, disk attach, snapshot) return typed task handles so the provisioner's verify stage can wait on them with caller-controlled aspects.
 - Neutral provisioning model — exercises the ``CloudAcceleratorSpec`` + ``CloudInterconnect`` extensions defined in §7.1 of the design plan.
-- Aspects-driven transport — every behaviour-bearing call accepts ``aspects: AspectsRest = DEFAULT_CRUSOE_ASPECTS``; credentials enter as typed ``CrusoeApiKeyCredential`` instances from ``codecraftai-credentials``.
+- Aspects-driven transport — every behaviour-bearing call accepts ``aspects: Optional[AspectsCrusoe] = None`` (``None`` applies the constructor's aspects, default ``DEFAULT_CRUSOE_ASPECTS``); credentials enter as typed ``CrusoeApiKeyCredential`` instances from ``codecraftai-credentials``.
 
 Repository Structure
 ====================

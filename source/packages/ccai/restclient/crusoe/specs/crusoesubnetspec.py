@@ -22,7 +22,8 @@ class CrusoeSubnetSpec:
 
     def __init__(self, *, name: str, cidr: str, vpc_id: str,
                  vpc_cidr: str, location: str,
-                 labels: Optional[Dict[str, str]] = None) -> None:
+                 labels: Optional[Dict[str, str]] = None,
+                 project_id: Optional[str] = None) -> None:
         """
             Initialize a :class:`CrusoeSubnetSpec`.
 
@@ -32,6 +33,8 @@ class CrusoeSubnetSpec:
             :param vpc_cidr: The parent VPC CIDR (used for containment check).
             :param location: The Crusoe location for the subnet.
             :param labels: Optional label key/value mapping.
+            :param project_id: The owning project identifier, used for the
+                request path (not sent in the payload).
 
             :returns: ``None``.
         """
@@ -41,6 +44,7 @@ class CrusoeSubnetSpec:
         self.vpc_cidr = vpc_cidr
         self.location = location
         self.labels: Dict[str, str] = labels if labels is not None else {}
+        self.project_id = project_id
         return
 
     def to_payload(self) -> Dict[str, Any]:
