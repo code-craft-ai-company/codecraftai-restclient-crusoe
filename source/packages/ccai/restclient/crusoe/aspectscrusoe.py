@@ -12,7 +12,7 @@ __copyright__ = "Copyright 2026, Code Craft AI LLC"
 __credits__ = []
 
 
-from typing import Optional, Tuple
+from typing import Callable, Optional, Tuple
 
 import logging
 
@@ -24,7 +24,8 @@ from ccai.restclient.base.aspectsrest import (
     DEFAULT_CONNECTION_TIMEOUT, DEFAULT_INACTIVITY_TIMEOUT,
     DEFAULT_MONITOR_DELAY, DEFAULT_RETRY_LOGGING_INTERVAL,
     DEFAULT_LOGGING_PATTERN, DEFAULT_MUST_CONNECT,
-    DEFAULT_ALLOWED_ERROR_CODES, DEFAULT_ALLOWED_CONNECTION_EXCEPTIONS
+    DEFAULT_ALLOWED_ERROR_CODES, DEFAULT_ALLOWED_CONNECTION_EXCEPTIONS,
+    DEFAULT_CONNECTION_EXCEPTION_FILTER, DEFAULT_REAUTHENTICATE
 )
 
 
@@ -56,6 +57,8 @@ class AspectsCrusoe(AspectsRest):
                  must_connect: bool = DEFAULT_MUST_CONNECT,
                  logger: Optional[logging.Logger] = None,
                  session: Optional[Session] = None,
+                 connection_exception_filter: Optional[Callable[[BaseException], bool]] = DEFAULT_CONNECTION_EXCEPTION_FILTER,
+                 reauthenticate: bool = DEFAULT_REAUTHENTICATE,
                  page_size: int = DEFAULT_CRUSOE_PAGE_SIZE) -> None:
         """
             Initialize a set of Crusoe REST call aspects.
@@ -74,6 +77,12 @@ class AspectsCrusoe(AspectsRest):
             :param must_connect: Whether a connection must be established.
             :param logger: Logger to use for messages.
             :param session: Requests session to reuse.
+            :param connection_exception_filter: Predicate classifying an
+                exception not listed in ``allowed_connection_exceptions`` as a
+                connection failure (see :class:`AspectsRest`). The default
+                accepts only connect-phase failures. It also decides which
+                failed operation polls :meth:`CrusoeTaskHandle.wait` repeats.
+            :param reauthenticate: Forwarded to :class:`AspectsRest`.
             :param page_size: Page size requested from cursor-paged list
                 endpoints.
 
@@ -91,7 +100,9 @@ class AspectsCrusoe(AspectsRest):
                          allowed_connection_exceptions=allowed_connection_exceptions,
                          must_connect=must_connect,
                          logger=logger,
-                         session=session)
+                         session=session,
+                         connection_exception_filter=connection_exception_filter,
+                         reauthenticate=reauthenticate)
 
         # The parent class freezes after __init__; flip the flag, assign the
         # extra attribute, and re-freeze so the aspects stay immutable.

@@ -10,7 +10,8 @@ client exposes those primitives so the `venue-crusoe` provisioner in
 
 Transport is REST on `RestClientBase`. Authentication uses
 `CrusoeApiKeyCredential` (access key id + secret). Every behaviour-bearing
-method accepts `aspects: AspectsRest = DEFAULT_CRUSOE_ASPECTS`.
+method accepts `aspects: Optional[AspectsCrusoe] = None`; `None` applies the
+aspects given to the constructor (default `DEFAULT_CRUSOE_ASPECTS`).
 
 ---
 
@@ -51,6 +52,11 @@ and subnets idempotently.
    SHALL succeed as a no-op.
 
 ### Requirement 3: Manage Security Groups
+
+> **Status (D35, December 2026):** Crusoe Cloud v1alpha5 has no
+> security-group resource. Every `SecurityGroupsGroup` method raises
+> `NotImplementedError` with that reason; the criteria below are retained
+> for history and are not met.
 
 **User Story:** As a provisioner, I want to manage security groups and
 their ingress/egress rules.
@@ -96,6 +102,11 @@ delete disks.
    THE SYSTEM SHALL succeed as a no-op.
 
 ### Requirement 6: Manage IB-Enabled Placement Groups
+
+> **Status (D35, December 2026):** Crusoe Cloud v1alpha5 has no
+> placement-group resource. Every `PlacementGroupsGroup` method raises
+> `NotImplementedError` with that reason; the criteria below are retained
+> for history and are not met.
 
 **User Story:** As a provisioner planning a multi-node training job, I
 want to create InfiniBand-enabled placement groups so that nodes are

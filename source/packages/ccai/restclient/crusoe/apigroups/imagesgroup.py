@@ -19,10 +19,11 @@ from ccai.errors.exceptions import SemanticError
 from ccai.restclient.base.restapigroup import RestApiGroup
 
 from ccai.restclient.crusoe.aspectscrusoe import (
-    AspectsCrusoe, DEFAULT_CRUSOE_ASPECTS
+    AspectsCrusoe
 )
 from ccai.restclient.crusoe.apigroups.groupsupport import (
-    compose_leaf, iter_paged_items, raise_for_status, safe_json
+    IMAGES_SEGMENTS, compose_leaf, iter_paged_items, raise_for_status,
+    safe_json
 )
 from ccai.restclient.crusoe.model.crusoeimage import CrusoeImage
 
@@ -31,15 +32,20 @@ class ImagesGroup(RestApiGroup):
     """
         :class:`ImagesGroup` exposes the Crusoe Cloud machine image lookup
         endpoint, with transparent cursor-paged traversal.
+
+        Crusoe v1alpha5 serves images account-wide (``/compute/images``); the
+        ``project_id`` argument is kept for compatibility and is not part of
+        the request path.
     """
 
     def list(self, *, project_id: str,
-             aspects: AspectsCrusoe = DEFAULT_CRUSOE_ASPECTS) -> List[CrusoeImage]:
+             aspects: Optional[AspectsCrusoe] = None) -> List[CrusoeImage]:
         """
             List every available machine image, following paging cursors.
 
             :param project_id: The owning project identifier.
-            :param aspects: Behaviour control for the call.
+            :param aspects: Behaviour control for the call; ``None`` uses
+                the client's aspects.
 
             :returns: A list of :class:`CrusoeImage` records.
         """
@@ -48,7 +54,9 @@ class ImagesGroup(RestApiGroup):
 
         client = self.client
         leaf = compose_leaf(base=client.base_leaf,
-                            segments=["projects", project_id, "images"])
+                            segments=list(IMAGES_SEGMENTS))
+
+        aspects = client.resolve_aspects(aspects=aspects)
 
         def _fetch(cursor: Optional[str]) -> Dict:
             params: Dict[str, str] = {"page_size": str(aspects.page_size)}

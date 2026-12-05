@@ -2,7 +2,8 @@
     .. module:: securitygroupsgroup
         :platform: Darwin, Linux, Unix, Windows
         :synopsis: Module that contains the :class:`SecurityGroupsGroup` api
-                   group exposing the Crusoe Cloud security group endpoints.
+                   group.  Crusoe Cloud v1alpha5 has no security-group
+                   resource, so every method raises ``NotImplementedError``.
 
     .. moduleauthor:: Myron Walker <myron.walker@gmail.com>
 """
@@ -14,15 +15,10 @@ __credits__ = []
 
 from typing import Any, Dict, List, Optional
 
-from ccai.errors.exceptions import SemanticError
-
 from ccai.restclient.base.restapigroup import RestApiGroup
 
 from ccai.restclient.crusoe.aspectscrusoe import (
-    AspectsCrusoe, DEFAULT_CRUSOE_ASPECTS
-)
-from ccai.restclient.crusoe.apigroups.groupsupport import (
-    compose_leaf, iter_paged_items, raise_for_status, safe_json
+    AspectsCrusoe
 )
 from ccai.restclient.crusoe.model.crusoesecuritygroup import (
     CrusoeSecurityGroup
@@ -32,161 +28,85 @@ from ccai.restclient.crusoe.specs.crusoesecuritygroupspec import (
 )
 
 
+SECURITY_GROUPS_NOT_SUPPORTED = (
+    "Crusoe Cloud v1alpha5 has no security-group resource: network access is "
+    "controlled by VPC firewall rules "
+    "(/projects/{project_id}/networking/vpc-firewall-rules), which this "
+    "client does not implement. The former /vpcs/{vpc_id}/security-groups "
+    "paths do not exist on the Crusoe API."
+)
+
+
+def _not_supported(*, method: str) -> NotImplementedError:
+    """
+        Build the error raised by every :class:`SecurityGroupsGroup` method.
+
+        :param method: The name of the method that was called.
+
+        :returns: The ``NotImplementedError`` to raise.
+    """
+    rtnval = NotImplementedError("SecurityGroupsGroup.{}: {}".format(
+        method, SECURITY_GROUPS_NOT_SUPPORTED))
+    return rtnval
+
+
 class SecurityGroupsGroup(RestApiGroup):
     """
-        :class:`SecurityGroupsGroup` exposes the Crusoe Cloud security group
-        endpoints — idempotent create, list, rule replacement, and no-op
-        delete.
+        :class:`SecurityGroupsGroup` is kept so existing callers fail with a
+        clear reason: Crusoe Cloud v1alpha5 has no security-group resource,
+        so every method raises ``NotImplementedError``.
     """
 
     def create(self, *, spec: CrusoeSecurityGroupSpec,
-               aspects: AspectsCrusoe = DEFAULT_CRUSOE_ASPECTS) -> CrusoeSecurityGroup:
+               aspects: Optional[AspectsCrusoe] = None) -> CrusoeSecurityGroup:
         """
-            Create a security group, returning the existing record when one
-            with the same name already exists in the VPC.
+            Not supported by Crusoe Cloud v1alpha5.
 
-            :param spec: The :class:`CrusoeSecurityGroupSpec`.
-            :param aspects: Behaviour control for the call.
+            :param spec: The :class:`CrusoeSecurityGroupSpec` (unused).
+            :param aspects: Behaviour control for the call (unused).
 
-            :returns: A :class:`CrusoeSecurityGroup` record.
+            :raises: ``NotImplementedError`` always.
         """
-        if spec is None:
-            raise SemanticError("'spec' must be a CrusoeSecurityGroupSpec.")
-
-        existing = self._find_by_name(vpc_id=spec.vpc_id, name=spec.name,
-                                      aspects=aspects)
-        if existing is not None:
-            rtnval = existing
-            return rtnval
-
-        client = self.client
-        leaf = compose_leaf(base=client.base_leaf,
-                            segments=["vpcs", spec.vpc_id, "security-groups"])
-        response = client.request(method="POST", leaf=leaf,
-                                  json_body=spec.to_payload(), aspects=aspects)
-        raise_for_status(response=response, action="create security group")
-
-        rtnval = CrusoeSecurityGroup.from_dict(safe_json(response=response))
-        return rtnval
+        raise _not_supported(method="create")
 
     def list(self, *, vpc_id: str,
-             aspects: AspectsCrusoe = DEFAULT_CRUSOE_ASPECTS) -> List[CrusoeSecurityGroup]:
+             aspects: Optional[AspectsCrusoe] = None) -> List[CrusoeSecurityGroup]:
         """
-            List every security group in a VPC, following paging cursors.
+            Not supported by Crusoe Cloud v1alpha5.
 
-            :param vpc_id: The parent VPC identifier.
-            :param aspects: Behaviour control for the call.
+            :param vpc_id: The parent VPC identifier (unused).
+            :param aspects: Behaviour control for the call (unused).
 
-            :returns: A list of :class:`CrusoeSecurityGroup` records.
+            :raises: ``NotImplementedError`` always.
         """
-        if vpc_id is None or len(vpc_id) == 0:
-            raise SemanticError("'vpc_id' must be a non-empty string.")
-
-        client = self.client
-        leaf = compose_leaf(base=client.base_leaf,
-                            segments=["vpcs", vpc_id, "security-groups"])
-
-        def _fetch(cursor: Optional[str]) -> Dict:
-            params: Dict[str, str] = {"page_size": str(aspects.page_size)}
-            if cursor is not None:
-                params["page_token"] = cursor
-            response = client.request(method="GET", leaf=leaf,
-                                      params=params, aspects=aspects)
-            raise_for_status(response=response, action="list security groups")
-            page = safe_json(response=response)
-            return page
-
-        rtnval: List[CrusoeSecurityGroup] = []
-        for entry in iter_paged_items(fetch_page=_fetch, items_field="items"):
-            rtnval.append(CrusoeSecurityGroup.from_dict(entry))
-        return rtnval
+        raise _not_supported(method="list")
 
     def set_rules(self, *, vpc_id: str, security_group_id: str,
                   ingress_rules: List[Dict[str, Any]],
                   egress_rules: List[Dict[str, Any]],
-                  aspects: AspectsCrusoe = DEFAULT_CRUSOE_ASPECTS) -> CrusoeSecurityGroup:
+                  aspects: Optional[AspectsCrusoe] = None) -> CrusoeSecurityGroup:
         """
-            Replace the rule set on a security group with the supplied lists.
+            Not supported by Crusoe Cloud v1alpha5.
 
-            :param vpc_id: The parent VPC identifier.
-            :param security_group_id: The security group identifier.
-            :param ingress_rules: The complete replacement ingress rule list.
-            :param egress_rules: The complete replacement egress rule list.
-            :param aspects: Behaviour control for the call.
+            :param vpc_id: The parent VPC identifier (unused).
+            :param security_group_id: The security group identifier (unused).
+            :param ingress_rules: The ingress rule set (unused).
+            :param egress_rules: The egress rule set (unused).
+            :param aspects: Behaviour control for the call (unused).
 
-            :returns: The updated :class:`CrusoeSecurityGroup` record.
+            :raises: ``NotImplementedError`` always.
         """
-        if security_group_id is None or len(security_group_id) == 0:
-            raise SemanticError(
-                "'security_group_id' must be a non-empty string."
-            )
-        if ingress_rules is None:
-            raise SemanticError("'ingress_rules' must be a list.")
-        if egress_rules is None:
-            raise SemanticError("'egress_rules' must be a list.")
-
-        client = self.client
-        leaf = compose_leaf(base=client.base_leaf,
-                            segments=["vpcs", vpc_id, "security-groups",
-                                      security_group_id])
-        body: Dict[str, Any] = {
-            "ingress_rules": list(ingress_rules),
-            "egress_rules": list(egress_rules),
-        }
-        response = client.request(method="PATCH", leaf=leaf,
-                                  json_body=body, aspects=aspects)
-        raise_for_status(response=response,
-                         action="set security group rules")
-
-        rtnval = CrusoeSecurityGroup.from_dict(safe_json(response=response))
-        return rtnval
+        raise _not_supported(method="set_rules")
 
     def delete(self, *, vpc_id: str, security_group_id: str,
-               aspects: AspectsCrusoe = DEFAULT_CRUSOE_ASPECTS) -> None:
+               aspects: Optional[AspectsCrusoe] = None) -> None:
         """
-            Delete a security group.  Unknown ids are treated as removed.
+            Not supported by Crusoe Cloud v1alpha5.
 
-            :param vpc_id: The parent VPC identifier.
-            :param security_group_id: The security group identifier.
-            :param aspects: Behaviour control for the call.
+            :param vpc_id: The parent VPC identifier (unused).
+            :param security_group_id: The security group identifier (unused).
+            :param aspects: Behaviour control for the call (unused).
 
-            :returns: ``None``.
+            :raises: ``NotImplementedError`` always.
         """
-        if security_group_id is None or len(security_group_id) == 0:
-            raise SemanticError(
-                "'security_group_id' must be a non-empty string."
-            )
-
-        client = self.client
-        leaf = compose_leaf(base=client.base_leaf,
-                            segments=["vpcs", vpc_id, "security-groups",
-                                      security_group_id])
-        response = client.request(method="DELETE", leaf=leaf, aspects=aspects)
-
-        status = response.status_code
-        if 200 <= status < 300:
-            return
-        if status == 404:
-            return
-
-        raise_for_status(response=response, action="delete security group")
-        return
-
-    def _find_by_name(self, *, vpc_id: str, name: str,
-                      aspects: AspectsCrusoe) -> Optional[CrusoeSecurityGroup]:
-        """
-            Find a security group by name within a VPC.
-
-            :param vpc_id: The parent VPC identifier.
-            :param name: The security group name to match.
-            :param aspects: Behaviour control for the call.
-
-            :returns: The matching record, or ``None``.
-        """
-        records = self.list(vpc_id=vpc_id, aspects=aspects)
-        rtnval: Optional[CrusoeSecurityGroup] = None
-        for record in records:
-            if record.name == name:
-                rtnval = record
-                break
-        return rtnval
+        raise _not_supported(method="delete")

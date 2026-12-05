@@ -22,10 +22,11 @@ from ccai.errors.exceptions import SemanticError
 from ccai.restclient.base.restapigroup import RestApiGroup
 
 from ccai.restclient.crusoe.aspectscrusoe import (
-    AspectsCrusoe, DEFAULT_CRUSOE_ASPECTS
+    AspectsCrusoe
 )
 from ccai.restclient.crusoe.apigroups.groupsupport import (
-    compose_leaf, iter_paged_items, raise_for_status, safe_json
+    RESOURCE_TYPE_SUBNET, compose_project_leaf, iter_paged_items,
+    raise_for_status, safe_json
 )
 from ccai.restclient.crusoe.exceptions.crusoeexceptions import (
     CrusoeCidrValidationError
@@ -65,6 +66,23 @@ def cidr_is_contained(*, child_cidr: str, parent_cidr: str) -> bool:
     return rtnval
 
 
+def _require_project_id(*, project_id: Optional[str]) -> None:
+    """
+        Require the project scope that Crusoe v1alpha5 subnet paths carry.
+
+        :param project_id: The project identifier to check.
+
+        :returns: ``None``.
+
+        :raises: :class:`SemanticError` when ``project_id`` is missing.
+    """
+    if project_id is None or len(project_id) == 0:
+        raise SemanticError(
+            "'project_id' is required: Crusoe v1alpha5 keeps subnets under "
+            "/projects/{project_id}/networking/vpc-subnets.")
+    return
+
+
 class SubnetsGroup(RestApiGroup):
     """
         :class:`SubnetsGroup` exposes the Crusoe Cloud subnet endpoints —
@@ -73,12 +91,17 @@ class SubnetsGroup(RestApiGroup):
     """
 
     def create(self, *, spec: CrusoeSubnetSpec,
-               aspects: AspectsCrusoe = DEFAULT_CRUSOE_ASPECTS) -> CrusoeSubnet:
+               project_id: Optional[str] = None,
+               aspects: Optional[AspectsCrusoe] = None) -> CrusoeSubnet:
         """
             Create a subnet after validating CIDR containment in the VPC.
 
             :param spec: The :class:`CrusoeSubnetSpec` describing the subnet.
-            :param aspects: Behaviour control for the call.
+            :param project_id: The owning project identifier; defaults to
+                ``spec.project_id``.  Crusoe v1alpha5 keeps subnets under
+                ``/projects/{project_id}/networking/vpc-subnets``.
+            :param aspects: Behaviour control for the call; ``None`` uses
+                the client's aspects.
 
             :returns: A :class:`CrusoeSubnet` record.
 
@@ -97,9 +120,14 @@ class SubnetsGroup(RestApiGroup):
             err_msg = os.linesep.join(err_msg_lines)
             raise CrusoeCidrValidationError(err_msg)
 
+        if project_id is None:
+            project_id = spec.project_id
+        _require_project_id(project_id=project_id)
+
         client = self.client
-        leaf = compose_leaf(base=client.base_leaf,
-                            segments=["vpcs", spec.vpc_id, "subnets"])
+        leaf = compose_project_leaf(base=client.base_leaf,
+                                    project_id=project_id,
+                                    resource_type=RESOURCE_TYPE_SUBNET)
         response = client.request(method="POST", leaf=leaf,
                                   json_body=spec.to_payload(), aspects=aspects)
         raise_for_status(response=response, action="create subnet")
@@ -107,22 +135,31 @@ class SubnetsGroup(RestApiGroup):
         rtnval = CrusoeSubnet.from_dict(safe_json(response=response))
         return rtnval
 
-    def list(self, *, vpc_id: str,
-             aspects: AspectsCrusoe = DEFAULT_CRUSOE_ASPECTS) -> List[CrusoeSubnet]:
+    def list(self, *, vpc_id: str, project_id: Optional[str] = None,
+             aspects: Optional[AspectsCrusoe] = None) -> List[CrusoeSubnet]:
         """
             List every subnet in a VPC, following paging cursors.
 
+            Crusoe v1alpha5 lists subnets per project; the result is
+            filtered to the subnets of ``vpc_id``.
+
             :param vpc_id: The parent VPC identifier.
-            :param aspects: Behaviour control for the call.
+            :param project_id: The owning project identifier (required).
+            :param aspects: Behaviour control for the call; ``None`` uses
+                the client's aspects.
 
             :returns: A list of :class:`CrusoeSubnet` records.
         """
         if vpc_id is None or len(vpc_id) == 0:
             raise SemanticError("'vpc_id' must be a non-empty string.")
+        _require_project_id(project_id=project_id)
 
         client = self.client
-        leaf = compose_leaf(base=client.base_leaf,
-                            segments=["vpcs", vpc_id, "subnets"])
+        leaf = compose_project_leaf(base=client.base_leaf,
+                                    project_id=project_id,
+                                    resource_type=RESOURCE_TYPE_SUBNET)
+
+        aspects = client.resolve_aspects(aspects=aspects)
 
         def _fetch(cursor: Optional[str]) -> Dict:
             params: Dict[str, str] = {"page_size": str(aspects.page_size)}
@@ -136,26 +173,35 @@ class SubnetsGroup(RestApiGroup):
 
         rtnval: List[CrusoeSubnet] = []
         for entry in iter_paged_items(fetch_page=_fetch, items_field="items"):
-            rtnval.append(CrusoeSubnet.from_dict(entry))
+            subnet = CrusoeSubnet.from_dict(entry)
+            if subnet.vpc_id == vpc_id:
+                rtnval.append(subnet)
         return rtnval
 
     def delete(self, *, vpc_id: str, subnet_id: str,
-               aspects: AspectsCrusoe = DEFAULT_CRUSOE_ASPECTS) -> None:
+               project_id: Optional[str] = None,
+               aspects: Optional[AspectsCrusoe] = None) -> None:
         """
             Delete a subnet.  An unknown id is treated as already removed.
 
-            :param vpc_id: The parent VPC identifier.
+            :param vpc_id: The parent VPC identifier (not part of the
+                v1alpha5 path; kept for compatibility).
             :param subnet_id: The subnet identifier to delete.
-            :param aspects: Behaviour control for the call.
+            :param project_id: The owning project identifier (required).
+            :param aspects: Behaviour control for the call; ``None`` uses
+                the client's aspects.
 
             :returns: ``None``.
         """
         if subnet_id is None or len(subnet_id) == 0:
             raise SemanticError("'subnet_id' must be a non-empty string.")
+        _require_project_id(project_id=project_id)
 
         client = self.client
-        leaf = compose_leaf(base=client.base_leaf,
-                            segments=["vpcs", vpc_id, "subnets", subnet_id])
+        leaf = compose_project_leaf(base=client.base_leaf,
+                                    project_id=project_id,
+                                    resource_type=RESOURCE_TYPE_SUBNET,
+                                    segments=[subnet_id])
         response = client.request(method="DELETE", leaf=leaf, aspects=aspects)
 
         status = response.status_code

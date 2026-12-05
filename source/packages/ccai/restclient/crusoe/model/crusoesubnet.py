@@ -61,7 +61,7 @@ class CrusoeSubnet:
         subnet_id = data.get("id", data.get("subnet_id", ""))
         name = data.get("name", "")
         cidr = data.get("cidr_block", data.get("cidr", ""))
-        vpc_id = data.get("vpc_id", "")
+        vpc_id = data.get("vpc_id", data.get("vpc_network_id", ""))
         location = data.get("location", None)
         state = data.get("state", None)
         labels = data.get("labels", None)
